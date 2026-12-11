@@ -1,0 +1,18 @@
+{
+  "wrong_met": 21,
+  "caught": 20,
+  "slipped": [
+    [
+      "L8",
+      "conservative_care",
+      "6 weeks of physical therapy last year for a prior episode"
+    ]
+  ],
+  "reasons": {
+    "duration_below_minimum": 3,
+    "planned_not_done": 1,
+    "quote_does_not_mention_criterion": 1,
+    "quote_not_in_note": 13,
+    "value_below_minimum": 2
+  }
+}

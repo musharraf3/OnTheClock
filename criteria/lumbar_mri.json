@@ -1,0 +1,15 @@
+{
+  "service": "lumbar_mri",
+  "title": "MRI lumbar spine, non-urgent low back pain (illustrative criteria)",
+  "criteria": [
+    {"id": "pain_duration", "kind": "duration", "min_weeks": 6,
+     "text": "Low back pain documented for at least 6 weeks.",
+     "keywords": ["back pain"]},
+    {"id": "conservative_care", "kind": "duration", "min_weeks": 6,
+     "text": "At least 6 weeks of completed conservative care for this episode (physical therapy, supervised exercise or chiropractic care).",
+     "keywords": ["physical therapy", "PT", "chiropractic", "home exercise"]},
+    {"id": "radiographs", "kind": "presence",
+     "text": "Plain lumbar radiographs obtained.",
+     "keywords": ["x-ray", "radiograph", "radiographs"]}
+  ]
+}

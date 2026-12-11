@@ -1,0 +1,176 @@
+# OnTheClock
+
+Durable prior-authorization review on [Temporal](https://temporal.io): the
+regulatory clock keeps running through crashes, a clinician makes every
+decision, and every piece of evidence the model points to is checked word for
+word against the note.
+
+> **Personal project.** Built on my own time with synthetic data only. It is
+> not affiliated with, endorsed by, or used at my employer, and it is not
+> medical, coverage, or compliance guidance. The criteria files are
+> illustrative and are not any health plan's policy.
+
+## Why
+
+Since January 1, 2026, CMS-0057-F gives Medicare Advantage and other impacted
+payers 72 hours to decide an expedited prior-authorization request and 7
+calendar days for a standard one, requires a specific reason on every denial,
+and requires public reporting of how long decisions take.
+
+An LLM can read a clinical note and draft "this criterion is met, here is the
+sentence that shows it" in seconds. The hard part is everything around that
+call:
+
+- the clock keeps running when a worker crashes, a deploy rolls, or the model
+  is rate limited,
+- nobody gets paged twice, and nobody is never paged,
+- a request with no decision escalates on schedule and never gets decided by
+  a timeout,
+- a drafted "met" that the note does not support never reaches the reviewer
+  looking like evidence.
+
+OnTheClock is that harness.
+
+## How it works
+
+```
+PriorAuthReview workflow (one per request)
+  draft_review      model drafts findings + quotes     retried, idempotent, billed once
+  check_evidence    quotes verified against the note   deterministic
+  notify "assigned"                                    sent at most once
+  wait for submit_decision (update, validated)
+     timer at 50%  -> notify "halfway"
+     timer at 80%  -> notify "at_risk"
+     timer at 95%  -> notify "final_warning"
+     due           -> notify "missed", record outcome   never auto-decides
+  record_outcome
+```
+
+- **Durable timers.** The 72-hour and 7-day windows are workflow timers, so
+  they survive worker restarts and redeploys. A workflow that starts late
+  fires the latest escalation it missed, once.
+- **Human decisions only.** `submit_decision` is a Temporal update with a
+  validator: a reviewer id is required, a denial needs a specific reason, and
+  a second decision is rejected. The workflow has no path that approves or
+  denies on its own.
+- **Exact evidence.** Every quote must appear in the note word for word
+  (after normalizing whitespace, quotes, and dashes) and must not cut a word.
+  Each "met" is then checked against the criterion: the quote must mention it,
+  must not negate it ("has not done physical therapy"), must not be a plan
+  ("will start PT"), and any duration or value next to it must meet the
+  minimum. Findings that fail are shown to the reviewer as unverified.
+- **Idempotent side effects.** Drafts are cached by request, and notices go
+  through an outbox keyed by request and kind, so a retried activity never
+  pays twice for a finished draft or pages a reviewer twice.
+
+## Results
+
+All numbers below come from scripts in `evals/` on the 24 hand-labeled
+synthetic cases in `evals/cases.jsonl` (72 criterion labels across lumbar MRI,
+knee arthroplasty, and CPAP). Each case was written with a specific trap:
+negated care, planned care, therapy for an earlier episode, the other knee,
+an old sleep study, a value just under the line.
+
+**Evidence checker against a drafter that lies** (`evals/run_checker_eval.py`).
+A tamperer marks every criterion met and edits the quote to fit, by dropping a
+"not" or bumping a number.
+
+| | |
+|---|---|
+| Wrong "met" findings | 21 |
+| Stopped before reaching the reviewer as evidence | 20 (95%) |
+| Slipped through | 1: therapy that was for a prior episode |
+
+**Offline rule drafter** (`evals/run_drafter_eval.py`), the free baseline the
+Claude drafter is measured against.
+
+| | |
+|---|---|
+| Shown to the reviewer correctly as satisfied or not | 68/72 (94%) |
+| Cases where every criterion was routed correctly | 20/24 (83%) |
+| Shown as satisfied when the label says it is not | 4 |
+| Quotes found word for word in the note | 66/66 (100%) |
+
+Its four misses are all context: prior-episode therapy, the other knee, a
+low Epworth score, a sleep study from 2019. A string check can't judge
+context. That is exactly why a clinician decides.
+
+**Chaos eval** (`evals/chaos_eval.py`). The same 48 requests run through the
+Temporal workflow and through a plain asyncio pipeline with retries, against a
+simulated model with latency, 15% rate limits, and a bill for every admitted
+call. Each arm is killed three times mid-draft. CI runs it and writes the
+table to `evals/results/chaos.md`.
+
+What durable execution does and doesn't buy, stated plainly: a call that was
+in flight when the worker died is paid for in both arms. Temporal saves the
+work that finished (no redrafting completed requests), keeps the timers,
+fires every escalation on schedule, sends each notice once, and never lets a
+missed deadline turn into an automatic decision.
+
+## Run it
+
+```bash
+pip install -e '.[dev]'
+pytest -q                               # unit + Temporal workflow tests
+python scripts/demo.py L6               # one reviewer packet, offline
+python evals/run_drafter_eval.py        # rule drafter, free
+python evals/run_checker_eval.py        # checker vs. tamperer, free
+python evals/chaos_eval.py              # crash test, needs Temporal's test server
+```
+
+The workflow tests use Temporal's time-skipping test server, which is
+downloaded on first use. If it can't start, those tests skip; set
+`ONTHECLOCK_REQUIRE_TEMPORAL=1` to make them fail instead (CI does).
+
+To run against a real Temporal server:
+
+```bash
+temporal server start-dev
+python -m ontheclock.worker --address localhost:7233
+```
+
+### Drafting with Claude (paid, opt-in)
+
+The default drafter is the offline rule drafter. The Claude drafter uses
+`claude-opus-5-5` with structured output and only runs when you opt in:
+
+```bash
+pip install -e '.[live]'
+export ANTHROPIC_API_KEY=...
+ONTHECLOCK_LIVE=1 python evals/run_drafter_eval.py --live
+ONTHECLOCK_LIVE=1 python -m ontheclock.worker --live
+```
+
+Without `ONTHECLOCK_LIVE=1` the live drafter refuses to start, and the
+workflow treats that as non-retryable. Only send synthetic notes.
+
+## Layout
+
+```
+src/ontheclock/
+  workflows.py     PriorAuthReview: timers, escalations, decision update
+  activities.py    draft, check, notify (outbox), record
+  quotes.py        exact-quote verification and per-criterion checks
+  text.py          normalization, negation, durations, values
+  clocks.py        72h / 7d windows and escalation schedule
+  extractor.py     rule drafter and opt-in Claude drafter
+  simllm.py        simulated model for the chaos eval
+  ledger.py        SQLite: billed calls, draft cache, notice outbox
+  naive.py         the asyncio baseline
+criteria/          illustrative criteria (not any plan's policy)
+evals/             cases, drafter, checker and chaos evals, results
+tests/             unit tests and Temporal workflow tests
+```
+
+## Limits
+
+- 24 cases is enough to catch regressions and show the failure modes, not to
+  estimate accuracy on real notes.
+- Criteria are simplified and illustrative.
+- The chaos eval's spend figures come from the simulated model's token
+  estimates at list price, not from real API calls.
+- Notices go to a local outbox table, not to a pager or email.
+
+## License
+
+MIT

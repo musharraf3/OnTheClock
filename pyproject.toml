@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ontheclock"
+version = "0.1.0"
+description = "Durable prior-authorization review on Temporal: regulatory clocks, human sign-off, exact-quote evidence. Personal project, synthetic data only."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Musharraf Shaikh"}]
+dependencies = ["temporalio>=1.9"]
+
+[project.optional-dependencies]
+live = ["anthropic>=0.70"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = ["temporal: needs the Temporal test server (downloads on first run)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # long markdown table rows in report code

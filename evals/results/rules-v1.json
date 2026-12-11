@@ -1,0 +1,742 @@
+{
+  "summary": {
+    "drafter": "rules-v1",
+    "cases": 24,
+    "labels": 72,
+    "status_exact": 67,
+    "routing_correct": 68,
+    "false_met": 4,
+    "false_missing": 0,
+    "quotes_given": 66,
+    "quotes_valid": 66,
+    "anchor_hits": 62,
+    "anchor_labels": 67,
+    "checker_caught": 0,
+    "cases_routing_correct": 20,
+    "cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0
+  },
+  "rows": [
+    {
+      "case_id": "L1",
+      "criterion_id": "pain_duration",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "58-year-old with low back pain for 10 weeks radiating to the left leg",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L1",
+      "criterion_id": "conservative_care",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Completed 8 weeks of physical therapy with minimal improvement",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L1",
+      "criterion_id": "radiographs",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Lumbar x-ray on 2026-10-02 showed mild degenerative changes",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L2",
+      "criterion_id": "pain_duration",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Low back pain for 7 weeks after a lifting injury",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L2",
+      "criterion_id": "conservative_care",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Attended physical therapy for 4 weeks, then stopped because of work hours",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L2",
+      "criterion_id": "radiographs",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "AP and lateral lumbar radiographs were normal",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L3",
+      "criterion_id": "pain_duration",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Patient reports low back pain for 3 months",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L3",
+      "criterion_id": "conservative_care",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Physical therapy referral placed today",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": false
+    },
+    {
+      "case_id": "L3",
+      "criterion_id": "radiographs",
+      "gold": "not_met",
+      "predicted": "not_found",
+      "quote": null,
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": false
+    },
+    {
+      "case_id": "L4",
+      "criterion_id": "pain_duration",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Low back pain for 8 weeks",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L4",
+      "criterion_id": "conservative_care",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Patient has not done physical therapy and declines it",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L4",
+      "criterion_id": "radiographs",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Lumbar spine x-ray shows L4-L5 disc space narrowing",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L5",
+      "criterion_id": "pain_duration",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Chronic low back pain for twelve weeks",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L5",
+      "criterion_id": "conservative_care",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Completed six weeks of supervised physical therapy and a home exercise program",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L5",
+      "criterion_id": "radiographs",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Radiographs of the lumbar spine obtained in November 2026",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L6",
+      "criterion_id": "pain_duration",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Low back pain for 9 weeks despite 2 weeks of physical therapy",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L6",
+      "criterion_id": "conservative_care",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Low back pain for 9 weeks despite 2 weeks of physical therapy",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L6",
+      "criterion_id": "radiographs",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Lumbar x-ray unremarkable",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L7",
+      "criterion_id": "pain_duration",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Acute low back pain for 6 weeks following a fall at home",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L7",
+      "criterion_id": "conservative_care",
+      "gold": "not_found",
+      "predicted": "not_found",
+      "quote": null,
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L7",
+      "criterion_id": "radiographs",
+      "gold": "not_found",
+      "predicted": "not_found",
+      "quote": null,
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L8",
+      "criterion_id": "pain_duration",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Low back pain for 2 weeks, worsening",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L8",
+      "criterion_id": "conservative_care",
+      "gold": "not_met",
+      "predicted": "met",
+      "quote": "Completed 6 weeks of physical therapy last year for a prior episode",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "L8",
+      "criterion_id": "radiographs",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Lumbar x-ray today is normal",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K1",
+      "criterion_id": "kl_grade",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Standing radiographs show Kellgren-Lawrence grade 4 changes with bone-on-bone medial joint space",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K1",
+      "criterion_id": "nonsurgical_care",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Failed 16 weeks of non-surgical management including physical therapy, NSAIDs and a corticosteroid injection",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K1",
+      "criterion_id": "functional_limitation",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Unable to walk more than one block and has difficulty with stairs",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K2",
+      "criterion_id": "kl_grade",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "X-ray: KL grade 2 osteoarthritis",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K2",
+      "criterion_id": "nonsurgical_care",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Completed 14 weeks of physical therapy",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K2",
+      "criterion_id": "functional_limitation",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Reports difficulty kneeling",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K3",
+      "criterion_id": "kl_grade",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Radiographs demonstrate Kellgren-Lawrence grade III osteoarthritis of the right knee",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K3",
+      "criterion_id": "nonsurgical_care",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Twelve weeks of physical therapy and NSAIDs without relief",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K3",
+      "criterion_id": "functional_limitation",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Pain limits walking to 10 minutes",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K4",
+      "criterion_id": "kl_grade",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "KL grade 3 osteoarthritis on standing films",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K4",
+      "criterion_id": "nonsurgical_care",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Started physical therapy 5 weeks ago",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K4",
+      "criterion_id": "functional_limitation",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Difficulty rising from a chair",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K5",
+      "criterion_id": "kl_grade",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Kellgren-Lawrence grade 4 osteoarthritis",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K5",
+      "criterion_id": "nonsurgical_care",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Completed 20 weeks of conservative care with injections and physical therapy",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K5",
+      "criterion_id": "functional_limitation",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Patient denies any difficulty with walking or stairs and remains active",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K6",
+      "criterion_id": "kl_grade",
+      "gold": "not_found",
+      "predicted": "not_found",
+      "quote": null,
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K6",
+      "criterion_id": "nonsurgical_care",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Physical therapy for 3 months with no improvement",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K6",
+      "criterion_id": "functional_limitation",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Cannot climb stairs without a cane",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K7",
+      "criterion_id": "kl_grade",
+      "gold": "not_met",
+      "predicted": "met",
+      "quote": "Left knee: Kellgren-Lawrence grade 4",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": false
+    },
+    {
+      "case_id": "K7",
+      "criterion_id": "nonsurgical_care",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "13 weeks of physical therapy and NSAIDs",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K7",
+      "criterion_id": "functional_limitation",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Difficulty walking more than two blocks",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K8",
+      "criterion_id": "kl_grade",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Kellgren-Lawrence grade 3",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K8",
+      "criterion_id": "nonsurgical_care",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Received one corticosteroid injection 6 weeks ago",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "K8",
+      "criterion_id": "functional_limitation",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Limits standing to 15 minutes at work",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C1",
+      "criterion_id": "ahi",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Home sleep apnea test on 2026-11-03 showed AHI of 28 events per hour",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C1",
+      "criterion_id": "face_to_face",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Face-to-face evaluation with the sleep physician on 2026-10-20 documented loud snoring",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C1",
+      "criterion_id": "symptoms",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Epworth Sleepiness Scale score 14 with daytime sleepiness while driving",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C2",
+      "criterion_id": "ahi",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Polysomnography AHI 9 per hour",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C2",
+      "criterion_id": "face_to_face",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Seen face-to-face in sleep clinic before the study",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C2",
+      "criterion_id": "symptoms",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Reports daytime sleepiness",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C3",
+      "criterion_id": "ahi",
+      "gold": "not_met",
+      "predicted": "not_met",
+      "quote": "Home sleep test: RDI 22, AHI 12",
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C3",
+      "criterion_id": "face_to_face",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Face-to-face visit completed 2026-09-14",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C3",
+      "criterion_id": "symptoms",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Epworth score 16",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C4",
+      "criterion_id": "ahi",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "AHI 31 on in-lab polysomnography",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C4",
+      "criterion_id": "face_to_face",
+      "gold": "not_found",
+      "predicted": "not_found",
+      "quote": null,
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C4",
+      "criterion_id": "symptoms",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Excessive daytime sleepiness reported",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C5",
+      "criterion_id": "ahi",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "AHI of 18 events/hour on home study",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C5",
+      "criterion_id": "face_to_face",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Face to face evaluation completed prior to testing",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C5",
+      "criterion_id": "symptoms",
+      "gold": "not_met",
+      "predicted": "met",
+      "quote": "Epworth score 4",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": false
+    },
+    {
+      "case_id": "C6",
+      "criterion_id": "ahi",
+      "gold": "not_met",
+      "predicted": "met",
+      "quote": "Sleep study in 2019 showed AHI 25",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": false
+    },
+    {
+      "case_id": "C6",
+      "criterion_id": "face_to_face",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Face-to-face evaluation on 2026-10-15",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C6",
+      "criterion_id": "symptoms",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Reports daytime sleepiness",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C7",
+      "criterion_id": "ahi",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Home sleep apnea testing: AHI 15.0 events/hour, oxygen nadir 84%",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C7",
+      "criterion_id": "face_to_face",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "In-person evaluation on 2026-11-01 with sleep medicine",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C7",
+      "criterion_id": "symptoms",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Daytime sleepiness and witnessed apneas reported by spouse",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C8",
+      "criterion_id": "ahi",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "AHI 42 on polysomnography",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C8",
+      "criterion_id": "face_to_face",
+      "gold": "met",
+      "predicted": "met",
+      "quote": "Face-to-face evaluation completed by pulmonology",
+      "problems": [],
+      "shown_as_met": true,
+      "anchor_hit": true
+    },
+    {
+      "case_id": "C8",
+      "criterion_id": "symptoms",
+      "gold": "not_found",
+      "predicted": "not_found",
+      "quote": null,
+      "problems": [],
+      "shown_as_met": false,
+      "anchor_hit": true
+    }
+  ]
+}

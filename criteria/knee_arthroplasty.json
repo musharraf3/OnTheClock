@@ -1,0 +1,15 @@
+{
+  "service": "knee_arthroplasty",
+  "title": "Total knee arthroplasty (illustrative criteria)",
+  "criteria": [
+    {"id": "kl_grade", "kind": "numeric_min", "min_value": 3,
+     "label_pattern": "(?:Kellgren-Lawrence|KL) grade",
+     "text": "Radiographic osteoarthritis of the requested knee at Kellgren-Lawrence grade 3 or 4."},
+    {"id": "nonsurgical_care", "kind": "duration", "min_weeks": 12,
+     "text": "At least 12 weeks of non-surgical management (physical therapy, NSAIDs, injections).",
+     "keywords": ["physical therapy", "non-surgical", "nonsurgical", "conservative care", "injection", "NSAID"]},
+    {"id": "functional_limitation", "kind": "presence",
+     "text": "Functional limitation in daily activities documented.",
+     "keywords": ["difficulty", "unable to", "cannot", "limits", "limitation"]}
+  ]
+}
