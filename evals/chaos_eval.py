@@ -127,7 +127,9 @@ async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
                 )
                 decided_ids.add(h.id)
 
-        outcomes = await asyncio.gather(*(h.result() for h in handles))
+        # One result at a time: each result() call unlocks time skipping on the
+        # test server, and 48 concurrent unlock/lock calls crash it.
+        outcomes = [await h.result() for h in handles]
         await worker.shutdown()
         await runner
 
