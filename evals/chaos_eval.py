@@ -81,7 +81,7 @@ async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
         queue = f"chaos-{uuid.uuid4().hex[:8]}"
         start = await env.get_current_time()
         reqs = make_requests(n, start, "t")
-        worker = build_worker(env.client, acts, queue)
+        worker = build_worker(env.client, acts, queue, max_cached_workflows=0)
         runner = asyncio.create_task(worker.run())
         handles = [
             await env.client.start_workflow(
@@ -94,7 +94,7 @@ async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
             await asyncio.sleep(0.3 + rng.random() * 0.7)
             await worker.shutdown()
             await runner
-            worker = build_worker(env.client, acts, queue)
+            worker = build_worker(env.client, acts, queue, max_cached_workflows=0)
             runner = asyncio.create_task(worker.run())
             worker_restarts += 1
 
