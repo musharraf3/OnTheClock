@@ -79,7 +79,11 @@ async def test_no_decision_escalates_on_schedule_and_never_auto_decides(env, tmp
     assert out.state == "deadline_missed"
     assert out.verdict is None and out.reviewer_id is None
     assert out.escalations == ["halfway", "at_risk", "final_warning", "missed"]
-    sent = {x["kind"]: clocks.parse_ts(x["payload"]["at"]) for x in ledger.outbox()}
+    sent = {
+        x["kind"]: clocks.parse_ts(x["payload"]["at"])
+        for x in ledger.outbox()
+        if x["kind"] != "outcome"  # the recorded outcome is not a timed notice
+    }
     received = clocks.parse_ts(req.received_at)
     for at, level in clocks.escalation_schedule(received, req.urgency):
         assert abs((sent[level] - at).total_seconds()) < 5, level
@@ -118,7 +122,7 @@ async def test_worker_restart_mid_draft_loses_nothing(env, tmp_path):
     q = f"q-{uuid.uuid4().hex[:6]}"
     now = clocks.fmt_ts(await env.get_current_time())
     reqs = [request(cid, now) for cid in ("L1", "K1", "C1", "K5")]
-    w1 = build_worker(env.client, acts, q)
+    w1 = build_worker(env.client, acts, q, max_cached_workflows=0)
     run1 = asyncio.create_task(w1.run())
     handles = [
         await env.client.start_workflow(PriorAuthReview.run, r, id=r.request_id, task_queue=q)
@@ -127,7 +131,7 @@ async def test_worker_restart_mid_draft_loses_nothing(env, tmp_path):
     await asyncio.sleep(0.2)  # drafts are in flight
     await w1.shutdown()
     await run1
-    async with build_worker(env.client, acts, q):
+    async with build_worker(env.client, acts, q, max_cached_workflows=0):
         for h in handles:
             await wait_for_phase(h, "awaiting_review", tries=600)
             await h.execute_update(

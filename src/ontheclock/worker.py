@@ -23,7 +23,15 @@ def build_worker(
     activities: ReviewActivities,
     task_queue: str = TASK_QUEUE,
     max_concurrent_activities: int = 16,
+    max_cached_workflows: int | None = None,
 ):
+    """Build the review worker.
+
+    ``max_cached_workflows=0`` turns off sticky task queues, so a replacement
+    worker picks up tasks and queries at once instead of waiting for the old
+    worker's sticky queue to time out. Tests that kill a worker use it.
+    """
+    extra = {} if max_cached_workflows is None else {"max_cached_workflows": max_cached_workflows}
     return Worker(
         client,
         task_queue=task_queue,
@@ -36,6 +44,7 @@ def build_worker(
         ],
         graceful_shutdown_timeout=timedelta(seconds=0),
         max_concurrent_activities=max_concurrent_activities,
+        **extra,
     )
 
 
