@@ -98,15 +98,23 @@ context. That is exactly why a clinician decides.
 **Chaos eval** (`evals/chaos_eval.py`). The same 48 requests run through the
 Temporal workflow and through a plain asyncio pipeline with retries, against a
 simulated model with latency, 15% rate limits, and a bill for every admitted
-call. Each arm is killed three times mid-draft. CI runs it and writes the
-table to `evals/results/chaos.md`. From the first CI run (seed 11):
+call. Each arm is killed three times while drafting, at matched points: when
+about a quarter, half and three quarters of the requests have a finished
+draft. CI runs it and writes the table to `evals/results/chaos.md`. From CI,
+seed 11:
 
 | | Temporal workflow | Plain asyncio |
 |---|---|---|
+| Kills while drafting | 3 | 3 |
+| Requests drafted when each kill landed | 12, 24, 37 | 14, 24, 36 |
 | Requests lost | 0 | 0 |
-| Billed drafting calls for 48 requests | 66 | 79 |
+| Billed drafting calls for 48 requests | 69 | 90 |
 | Duplicate reviewer notices | 0 | 0 |
 | Escalations on time | yes | not attempted |
+
+This is one seed. The billed-call gap will move from run to run; the
+zero-lost, zero-duplicate and on-time-escalation results are what the design
+guarantees.
 
 In the Temporal arm, 39 requests were decided by the simulated reviewer and
 9 were left undecided on purpose. All 9 got all four escalations on schedule
