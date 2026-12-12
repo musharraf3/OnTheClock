@@ -4,11 +4,16 @@
 
 Both arms process the same synthetic requests with the same simulated model
 (latency, 15% rate limits, a bill for every admitted call) and are killed
-at the same points of progress: when a quarter, half and three quarters of
-the requests have a finished draft (for three kills). A kill is skipped if
-drafting is already over, and the table shows how many kills each arm took
-and where, so a cost comparison is only read as like for like when they
-match.
+at the same target milestones: when about a quarter, half and three quarters
+of the requests have a finished draft (for three kills). The milestones are
+approximate, because a kill lands a little after its target while in-flight
+drafts finish. A kill is skipped if drafting is already over. The report
+compares every observed kill point with its target against a declared
+tolerance (``MILESTONE_TOLERANCE``), and only calls the billed-call counts
+roughly comparable when both arms took every kill within it.
+
+Zero lost requests, zero duplicate notices and on-time escalations are
+observations from this simulation, not guarantees.
 
 Temporal arm: Temporal's time-skipping test server. Workers are shut down
 mid-flight and replaced. A simulated reviewer then decides about 80% of
@@ -28,6 +33,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import tempfile
 import uuid
 from datetime import datetime
@@ -74,6 +80,11 @@ def reviewer_decision(status: dict) -> ReviewerDecision:
     return ReviewerDecision(
         "sim-reviewer", "deny", f"Documentation does not show these criteria: {missing}"
     )
+
+
+def milestone_tolerance(n: int) -> int:
+    """How far, in finished drafts, an observed kill may land from its target."""
+    return max(2, math.ceil(0.05 * n))
 
 
 def kill_points(n: int, crashes: int) -> list[int]:
@@ -229,11 +240,25 @@ async def naive_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
     }
 
 
-def to_markdown(t: dict, nv: dict) -> str:
+def milestone_check(targets: list[int], observed: list[int], tolerance: int) -> bool:
+    """Every target was hit, each within the tolerance."""
+    return len(observed) == len(targets) and all(
+        abs(o - g) <= tolerance for o, g in zip(observed, targets, strict=True)
+    )
+
+
+def to_markdown(t: dict, nv: dict, targets: list[int]) -> str:
     tl, nl = t["ledger"], nv["ledger"]
+    n = t["requests"]
+    tol = milestone_tolerance(n)
     rows = [
         ("Requests", t["requests"], nv["requests"]),
         ("Kills while drafting", t["worker_restarts"], nv["restarts"]),
+        (
+            "Target milestones (requests drafted)",
+            ", ".join(map(str, targets)) or "none",
+            ", ".join(map(str, targets)) or "none",
+        ),
         (
             "Requests drafted when each kill landed",
             ", ".join(map(str, t["killed_at_drafts"])) or "none",
@@ -258,15 +283,18 @@ def to_markdown(t: dict, nv: dict) -> str:
     ]
     out = ["| | Temporal workflow | Plain asyncio |", "|---|---|---|"]
     out += [f"| {a} | {b} | {c} |" for a, b, c in rows]
-    matched = t["worker_restarts"] == nv["restarts"]
+    t_ok = milestone_check(targets, t["killed_at_drafts"], tol)
+    n_ok = milestone_check(targets, nv["killed_at_drafts"], tol)
     out += [
         "",
-        (
-            f"Both arms were killed {t['worker_restarts']} times at matched points of "
-            "progress, so the billed-call counts compare like for like."
-            if matched
-            else f"The arms took different numbers of kills ({t['worker_restarts']} vs "
-            f"{nv['restarts']}), so the billed-call counts are not a like-for-like comparison."
+        f"Kills are aimed at approximate milestones and may land up to {tol} drafts "
+        "from their target. "
+        + (
+            "Every kill in both arms landed within that tolerance, so the billed-call "
+            "counts are roughly comparable."
+            if t_ok and n_ok
+            else "At least one kill missed its target by more than that, or was skipped, "
+            "so the billed-call counts are not comparable."
         ),
         "",
         f"Temporal arm: {t['decided']} decided by the simulated reviewer, "
@@ -276,6 +304,10 @@ def to_markdown(t: dict, nv: dict) -> str:
         f"Decisions made without a reviewer: {t['auto_decisions']}. "
         f"Denial with no reason rejected by the update validator: "
         f"{'yes' if t['bad_update_rejected'] else 'no'}.",
+        "",
+        "Lost requests, duplicate notices and escalation timing are what this one "
+        "simulated run observed, not guarantees. Spend comes from simulated token "
+        "estimates at list price.",
     ]
     return "\n".join(out) + "\n"
 
@@ -293,9 +325,16 @@ async def main() -> None:
         t = await temporal_arm(args.requests, args.crashes, args.seed, tdir)
         nv = await naive_arm(args.requests, args.crashes, args.seed, ndir)
     OUT.mkdir(exist_ok=True)
-    result = {"args": vars(args), "temporal": t, "naive": nv}
+    targets = kill_points(args.requests, args.crashes)
+    result = {
+        "args": vars(args),
+        "targets": targets,
+        "milestone_tolerance": milestone_tolerance(args.requests),
+        "temporal": t,
+        "naive": nv,
+    }
     (OUT / "chaos.json").write_text(json.dumps(result, indent=2) + "\n")
-    md = to_markdown(t, nv)
+    md = to_markdown(t, nv, targets)
     (OUT / "chaos.md").write_text(md)
     print(md)
 
