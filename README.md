@@ -99,7 +99,19 @@ context. That is exactly why a clinician decides.
 Temporal workflow and through a plain asyncio pipeline with retries, against a
 simulated model with latency, 15% rate limits, and a bill for every admitted
 call. Each arm is killed three times mid-draft. CI runs it and writes the
-table to `evals/results/chaos.md`.
+table to `evals/results/chaos.md`. From the first CI run (seed 11):
+
+| | Temporal workflow | Plain asyncio |
+|---|---|---|
+| Requests lost | 0 | 0 |
+| Billed drafting calls for 48 requests | 66 | 79 |
+| Duplicate reviewer notices | 0 | 0 |
+| Escalations on time | yes | not attempted |
+
+In the Temporal arm, 39 requests were decided by the simulated reviewer and
+9 were left undecided on purpose. All 9 got all four escalations on schedule
+and ended as missed deadlines. None was decided without a reviewer, and a
+denial with no reason was rejected.
 
 What durable execution does and doesn't buy, stated plainly: a call that was
 in flight when the worker died is paid for in both arms. Temporal saves the
