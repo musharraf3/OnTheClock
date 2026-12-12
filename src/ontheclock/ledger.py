@@ -99,6 +99,15 @@ class Ledger:
                 (key, request_id, kind, json.dumps(payload)),
             )
 
+    def requests_with_finished_draft(self) -> int:
+        """How many requests have at least one drafting call that completed."""
+        with self._conn() as c:
+            return int(
+                c.execute(
+                    "SELECT COUNT(DISTINCT request_id) FROM calls WHERE completed = 1"
+                ).fetchone()[0]
+            )
+
     # --- reporting ------------------------------------------------------
     def totals(self) -> dict:
         with self._conn() as c:

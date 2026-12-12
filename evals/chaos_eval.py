@@ -4,7 +4,16 @@
 
 Both arms process the same synthetic requests with the same simulated model
 (latency, 15% rate limits, a bill for every admitted call) and are killed
-the same number of times while drafting.
+at the same target milestones: when about a quarter, half and three quarters
+of the requests have a finished draft (for three kills). The milestones are
+approximate, because a kill lands a little after its target while in-flight
+drafts finish. A kill is skipped if drafting is already over. The report
+compares every observed kill point with its target against a declared
+tolerance (``MILESTONE_TOLERANCE``), and only calls the billed-call counts
+roughly comparable when both arms took every kill within it.
+
+Zero lost requests, zero duplicate notices and on-time escalations are
+observations from this simulation, not guarantees.
 
 Temporal arm: Temporal's time-skipping test server. Workers are shut down
 mid-flight and replaced. A simulated reviewer then decides about 80% of
@@ -24,7 +33,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import random
+import math
 import tempfile
 import uuid
 from datetime import datetime
@@ -73,15 +82,41 @@ def reviewer_decision(status: dict) -> ReviewerDecision:
     )
 
 
+def milestone_tolerance(n: int) -> int:
+    """How far, in finished drafts, an observed kill may land from its target."""
+    return max(2, math.ceil(0.05 * n))
+
+
+def kill_points(n: int, crashes: int) -> list[int]:
+    """Finished-draft counts at which to kill: evenly spaced through the run."""
+    return [round(n * (k + 1) / (crashes + 1)) for k in range(crashes)]
+
+
+async def wait_for_drafts(ledger: Ledger, target: int, n: int, timeout: float = 300) -> bool:
+    """Wait until ``target`` requests have a finished draft.
+
+    Returns False, meaning skip this kill, once every request is drafted.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while loop.time() < deadline:
+        done = ledger.requests_with_finished_draft()
+        if done >= n:
+            return False
+        if done >= target:
+            return True
+        await asyncio.sleep(0.01)
+    raise TimeoutError(f"drafting stalled before {target} of {n} requests")
+
+
 async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
-    rng = random.Random(seed)
     ledger = Ledger(workdir / "temporal.db")
     acts = ReviewActivities(SimulatedModel(SimConfig(seed=seed)), ledger)
     async with await WorkflowEnvironment.start_time_skipping() as env:
         queue = f"chaos-{uuid.uuid4().hex[:8]}"
         start = await env.get_current_time()
         reqs = make_requests(n, start, "t")
-        worker = build_worker(env.client, acts, queue)
+        worker = build_worker(env.client, acts, queue, max_cached_workflows=0)
         runner = asyncio.create_task(worker.run())
         handles = [
             await env.client.start_workflow(
@@ -90,11 +125,14 @@ async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
             for r in reqs
         ]
         worker_restarts = 0
-        for _ in range(crashes):
-            await asyncio.sleep(0.3 + rng.random() * 0.7)
+        killed_at: list[int] = []
+        for target in kill_points(n, crashes):
+            if not await wait_for_drafts(ledger, target, n):
+                break
+            killed_at.append(ledger.requests_with_finished_draft())
             await worker.shutdown()
             await runner
-            worker = build_worker(env.client, acts, queue)
+            worker = build_worker(env.client, acts, queue, max_cached_workflows=0)
             runner = asyncio.create_task(worker.run())
             worker_restarts += 1
 
@@ -127,7 +165,9 @@ async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
                 )
                 decided_ids.add(h.id)
 
-        outcomes = await asyncio.gather(*(h.result() for h in handles))
+        # One result at a time: each result() call unlocks time skipping on the
+        # test server, and 48 concurrent unlock/lock calls crash it.
+        outcomes = [await h.result() for h in handles]
         await worker.shutdown()
         await runner
 
@@ -156,6 +196,7 @@ async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
     return {
         "requests": n,
         "worker_restarts": worker_restarts,
+        "killed_at_drafts": killed_at,
         "outcomes_returned": len(outcomes),
         "requests_lost": n - len(by_id),
         "decided": sum(o.state == "decided" for o in outcomes),
@@ -178,22 +219,51 @@ async def naive_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
     ledger = Ledger(workdir / "naive.db")
     pipe = NaivePipeline(SimulatedModel(SimConfig(seed=seed)), ledger, workdir / "done.json")
     reqs = make_requests(n, datetime.now().astimezone(), "n")
-    restarts = await run_with_crashes(pipe, reqs, crashes, seed)
+    points = kill_points(n, crashes)
+    killed_at: list[int] = []
+
+    async def wait_for_kill(k: int) -> bool:
+        if not await wait_for_drafts(ledger, points[k], n):
+            return False
+        killed_at.append(ledger.requests_with_finished_draft())
+        return True
+
+    restarts = await run_with_crashes(pipe, reqs, crashes, seed, wait_for_kill=wait_for_kill)
     done = json.loads((workdir / "done.json").read_text())
     return {
         "requests": n,
         "restarts": restarts,
+        "killed_at_drafts": killed_at,
         "requests_lost": n - len(done),
         "escalations": "not attempted (no durable timers)",
         "ledger": ledger.totals(),
     }
 
 
-def to_markdown(t: dict, nv: dict) -> str:
+def milestone_check(targets: list[int], observed: list[int], tolerance: int) -> bool:
+    """Every target was hit, each within the tolerance."""
+    return len(observed) == len(targets) and all(
+        abs(o - g) <= tolerance for o, g in zip(observed, targets, strict=True)
+    )
+
+
+def to_markdown(t: dict, nv: dict, targets: list[int]) -> str:
     tl, nl = t["ledger"], nv["ledger"]
+    n = t["requests"]
+    tol = milestone_tolerance(n)
     rows = [
         ("Requests", t["requests"], nv["requests"]),
-        ("Process kills while drafting", t["worker_restarts"], nv["restarts"]),
+        ("Kills while drafting", t["worker_restarts"], nv["restarts"]),
+        (
+            "Target milestones (requests drafted)",
+            ", ".join(map(str, targets)) or "none",
+            ", ".join(map(str, targets)) or "none",
+        ),
+        (
+            "Requests drafted when each kill landed",
+            ", ".join(map(str, t["killed_at_drafts"])) or "none",
+            ", ".join(map(str, nv["killed_at_drafts"])) or "none",
+        ),
         ("Requests lost", t["requests_lost"], nv["requests_lost"]),
         ("Billed drafting calls", tl["drafting_calls"], nl["drafting_calls"]),
         ("Extra billed calls beyond one per request", tl["extra_calls"], nl["extra_calls"]),
@@ -213,7 +283,19 @@ def to_markdown(t: dict, nv: dict) -> str:
     ]
     out = ["| | Temporal workflow | Plain asyncio |", "|---|---|---|"]
     out += [f"| {a} | {b} | {c} |" for a, b, c in rows]
+    t_ok = milestone_check(targets, t["killed_at_drafts"], tol)
+    n_ok = milestone_check(targets, nv["killed_at_drafts"], tol)
     out += [
+        "",
+        f"Kills are aimed at approximate milestones and may land up to {tol} drafts "
+        "from their target. "
+        + (
+            "Every kill in both arms landed within that tolerance, so the billed-call "
+            "counts are roughly comparable."
+            if t_ok and n_ok
+            else "At least one kill missed its target by more than that, or was skipped, "
+            "so the billed-call counts are not comparable."
+        ),
         "",
         f"Temporal arm: {t['decided']} decided by the simulated reviewer, "
         f"{t['deadline_missed']} left undecided and recorded as missed deadlines "
@@ -222,6 +304,10 @@ def to_markdown(t: dict, nv: dict) -> str:
         f"Decisions made without a reviewer: {t['auto_decisions']}. "
         f"Denial with no reason rejected by the update validator: "
         f"{'yes' if t['bad_update_rejected'] else 'no'}.",
+        "",
+        "Lost requests, duplicate notices and escalation timing are what this one "
+        "simulated run observed, not guarantees. Spend comes from simulated token "
+        "estimates at list price.",
     ]
     return "\n".join(out) + "\n"
 
@@ -239,9 +325,16 @@ async def main() -> None:
         t = await temporal_arm(args.requests, args.crashes, args.seed, tdir)
         nv = await naive_arm(args.requests, args.crashes, args.seed, ndir)
     OUT.mkdir(exist_ok=True)
-    result = {"args": vars(args), "temporal": t, "naive": nv}
+    targets = kill_points(args.requests, args.crashes)
+    result = {
+        "args": vars(args),
+        "targets": targets,
+        "milestone_tolerance": milestone_tolerance(args.requests),
+        "temporal": t,
+        "naive": nv,
+    }
     (OUT / "chaos.json").write_text(json.dumps(result, indent=2) + "\n")
-    md = to_markdown(t, nv)
+    md = to_markdown(t, nv, targets)
     (OUT / "chaos.md").write_text(md)
     print(md)
 

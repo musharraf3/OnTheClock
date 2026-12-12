@@ -98,14 +98,40 @@ context. That is exactly why a clinician decides.
 **Chaos eval** (`evals/chaos_eval.py`). The same 48 requests run through the
 Temporal workflow and through a plain asyncio pipeline with retries, against a
 simulated model with latency, 15% rate limits, and a bill for every admitted
-call. Each arm is killed three times mid-draft. CI runs it and writes the
-table to `evals/results/chaos.md`.
+call. Each arm is killed three times while drafting, aimed at approximate
+milestones: when about a quarter, half and three quarters of the requests
+(12, 24 and 36 of 48) have a finished draft. A kill lands a little after its
+target while in-flight drafts finish, so the report checks every observed kill
+point against a declared tolerance of 3 drafts and only calls the billed-call
+counts roughly comparable when both arms stay within it. CI runs it and writes
+the table to `evals/results/chaos.md`. From CI, seed 11:
+
+| | Temporal workflow | Plain asyncio |
+|---|---|---|
+| Kills while drafting | 3 | 3 |
+| Target milestones (requests drafted) | 12, 24, 36 | 12, 24, 36 |
+| Requests drafted when each kill landed | 12, 24, 37 | 13, 24, 36 |
+| Requests lost | 0 | 0 |
+| Billed drafting calls for 48 requests | 68 | 90 |
+| Duplicate reviewer notices | 0 | 0 |
+| Escalations on time | yes | not attempted |
+
+This is one seed, and the timing still moves a little: two CI runs of the
+same commit gave 69 and 68 billed calls for the Temporal arm. The zero lost
+requests, zero duplicate notices and on-time escalations are what this
+simulation observed, not guarantees.
+
+In the Temporal arm, 39 requests were decided by the simulated reviewer and
+9 were left undecided on purpose. All 9 got all four escalations on schedule
+and ended as missed deadlines. None was decided without a reviewer, and a
+denial with no reason was rejected.
 
 What durable execution does and doesn't buy, stated plainly: a call that was
-in flight when the worker died is paid for in both arms. Temporal saves the
-work that finished (no redrafting completed requests), keeps the timers,
-fires every escalation on schedule, sends each notice once, and never lets a
-missed deadline turn into an automatic decision.
+in flight when the worker died is paid for in both arms. The workflow is
+built to save the work that finished (no redrafting completed requests), keep
+the timers, fire each escalation on schedule, send each notice once, and never
+let a missed deadline turn into an automatic decision. In this simulation it
+did all of those; the run shows that, it doesn't prove it for every failure.
 
 ## Run it
 
