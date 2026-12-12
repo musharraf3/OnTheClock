@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import random
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from pathlib import Path
 
@@ -80,14 +81,29 @@ class NaivePipeline:
 
 
 async def run_with_crashes(
-    pipeline: NaivePipeline, requests: list[PARequest], crashes: int, seed: int
+    pipeline: NaivePipeline,
+    requests: list[PARequest],
+    crashes: int,
+    seed: int,
+    wait_for_kill: Callable[[int], Awaitable[bool]] | None = None,
 ) -> int:
-    """Run, killing the whole pipeline ``crashes`` times. Returns restarts done."""
+    """Run, killing the whole pipeline ``crashes`` times. Returns restarts done.
+
+    By default each kill lands after a random 0.3 to 1.0 seconds. Pass
+    ``wait_for_kill`` to choose the moment instead: it is awaited with the kill
+    number (0, 1, ...) and returns False when that kill should not happen.
+    """
     rng = random.Random(seed)
     restarts = 0
-    for _ in range(crashes):
+    for k in range(crashes):
         task = asyncio.create_task(pipeline.run(requests))
-        await asyncio.sleep(0.3 + rng.random() * 0.7)
+        if wait_for_kill is None:
+            await asyncio.sleep(0.3 + rng.random() * 0.7)
+        else:
+            go = await _first(wait_for_kill(k), task)
+            if not go:
+                await task
+                break
         if task.done():
             break
         task.cancel()
@@ -98,6 +114,16 @@ async def run_with_crashes(
         restarts += 1
     await pipeline.run(requests)
     return restarts
+
+
+async def _first(waiter: Awaitable[bool], task: asyncio.Task) -> bool:
+    """Wait for the kill point; False if the run finishes first."""
+    w = asyncio.ensure_future(waiter)
+    done, _ = await asyncio.wait({w, task}, return_when=asyncio.FIRST_COMPLETED)
+    if w in done:
+        return bool(w.result())
+    w.cancel()
+    return False
 
 
 def dump(obj) -> dict:

@@ -4,7 +4,11 @@
 
 Both arms process the same synthetic requests with the same simulated model
 (latency, 15% rate limits, a bill for every admitted call) and are killed
-the same number of times while drafting.
+at the same points of progress: when a quarter, half and three quarters of
+the requests have a finished draft (for three kills). A kill is skipped if
+drafting is already over, and the table shows how many kills each arm took
+and where, so a cost comparison is only read as like for like when they
+match.
 
 Temporal arm: Temporal's time-skipping test server. Workers are shut down
 mid-flight and replaced. A simulated reviewer then decides about 80% of
@@ -24,7 +28,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import random
 import tempfile
 import uuid
 from datetime import datetime
@@ -73,8 +76,29 @@ def reviewer_decision(status: dict) -> ReviewerDecision:
     )
 
 
+def kill_points(n: int, crashes: int) -> list[int]:
+    """Finished-draft counts at which to kill: evenly spaced through the run."""
+    return [round(n * (k + 1) / (crashes + 1)) for k in range(crashes)]
+
+
+async def wait_for_drafts(ledger: Ledger, target: int, n: int, timeout: float = 300) -> bool:
+    """Wait until ``target`` requests have a finished draft.
+
+    Returns False, meaning skip this kill, once every request is drafted.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while loop.time() < deadline:
+        done = ledger.requests_with_finished_draft()
+        if done >= n:
+            return False
+        if done >= target:
+            return True
+        await asyncio.sleep(0.01)
+    raise TimeoutError(f"drafting stalled before {target} of {n} requests")
+
+
 async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
-    rng = random.Random(seed)
     ledger = Ledger(workdir / "temporal.db")
     acts = ReviewActivities(SimulatedModel(SimConfig(seed=seed)), ledger)
     async with await WorkflowEnvironment.start_time_skipping() as env:
@@ -90,8 +114,11 @@ async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
             for r in reqs
         ]
         worker_restarts = 0
-        for _ in range(crashes):
-            await asyncio.sleep(0.3 + rng.random() * 0.7)
+        killed_at: list[int] = []
+        for target in kill_points(n, crashes):
+            if not await wait_for_drafts(ledger, target, n):
+                break
+            killed_at.append(ledger.requests_with_finished_draft())
             await worker.shutdown()
             await runner
             worker = build_worker(env.client, acts, queue, max_cached_workflows=0)
@@ -158,6 +185,7 @@ async def temporal_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
     return {
         "requests": n,
         "worker_restarts": worker_restarts,
+        "killed_at_drafts": killed_at,
         "outcomes_returned": len(outcomes),
         "requests_lost": n - len(by_id),
         "decided": sum(o.state == "decided" for o in outcomes),
@@ -180,11 +208,21 @@ async def naive_arm(n: int, crashes: int, seed: int, workdir: Path) -> dict:
     ledger = Ledger(workdir / "naive.db")
     pipe = NaivePipeline(SimulatedModel(SimConfig(seed=seed)), ledger, workdir / "done.json")
     reqs = make_requests(n, datetime.now().astimezone(), "n")
-    restarts = await run_with_crashes(pipe, reqs, crashes, seed)
+    points = kill_points(n, crashes)
+    killed_at: list[int] = []
+
+    async def wait_for_kill(k: int) -> bool:
+        if not await wait_for_drafts(ledger, points[k], n):
+            return False
+        killed_at.append(ledger.requests_with_finished_draft())
+        return True
+
+    restarts = await run_with_crashes(pipe, reqs, crashes, seed, wait_for_kill=wait_for_kill)
     done = json.loads((workdir / "done.json").read_text())
     return {
         "requests": n,
         "restarts": restarts,
+        "killed_at_drafts": killed_at,
         "requests_lost": n - len(done),
         "escalations": "not attempted (no durable timers)",
         "ledger": ledger.totals(),
@@ -195,7 +233,12 @@ def to_markdown(t: dict, nv: dict) -> str:
     tl, nl = t["ledger"], nv["ledger"]
     rows = [
         ("Requests", t["requests"], nv["requests"]),
-        ("Process kills while drafting", t["worker_restarts"], nv["restarts"]),
+        ("Kills while drafting", t["worker_restarts"], nv["restarts"]),
+        (
+            "Requests drafted when each kill landed",
+            ", ".join(map(str, t["killed_at_drafts"])) or "none",
+            ", ".join(map(str, nv["killed_at_drafts"])) or "none",
+        ),
         ("Requests lost", t["requests_lost"], nv["requests_lost"]),
         ("Billed drafting calls", tl["drafting_calls"], nl["drafting_calls"]),
         ("Extra billed calls beyond one per request", tl["extra_calls"], nl["extra_calls"]),
@@ -215,7 +258,16 @@ def to_markdown(t: dict, nv: dict) -> str:
     ]
     out = ["| | Temporal workflow | Plain asyncio |", "|---|---|---|"]
     out += [f"| {a} | {b} | {c} |" for a, b, c in rows]
+    matched = t["worker_restarts"] == nv["restarts"]
     out += [
+        "",
+        (
+            f"Both arms were killed {t['worker_restarts']} times at matched points of "
+            "progress, so the billed-call counts compare like for like."
+            if matched
+            else f"The arms took different numbers of kills ({t['worker_restarts']} vs "
+            f"{nv['restarts']}), so the billed-call counts are not a like-for-like comparison."
+        ),
         "",
         f"Temporal arm: {t['decided']} decided by the simulated reviewer, "
         f"{t['deadline_missed']} left undecided and recorded as missed deadlines "
