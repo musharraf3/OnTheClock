@@ -133,6 +133,24 @@ the timers, fire each escalation on schedule, send each notice once, and never
 let a missed deadline turn into an automatic decision. In this simulation it
 did all of those; the run shows that, it doesn't prove it for every failure.
 
+## What has run, and where
+
+| Check | Where it runs | What it needs |
+|---|---|---|
+| Unit tests, including activity retry tests (`tests/test_activities.py`) | anywhere | nothing |
+| Workflow tests (timers, escalations, decision update, replay) | CI, on Temporal's time-skipping test server | the test server download |
+| Drafter and checker evals | anywhere, and in CI | nothing |
+| Chaos eval | CI, seed 11 | the test server download |
+| Claude drafter eval | not run; no results are recorded in `evals/results/` | an API key and `ONTHECLOCK_LIVE=1` |
+
+The activity retry tests call the activities directly against a real SQLite
+ledger. They show that a finished draft is never bought again, including by
+a new worker reading the same ledger, that a call killed mid-flight is
+counted as lost and paid for once more on retry, that a rate-limited call is
+not billed, and that a notice retried four times is sent once. None of the
+numbers in this README comes from a Temporal dev server or a production
+cluster.
+
 ## Run it
 
 ```bash
@@ -185,7 +203,7 @@ src/ontheclock/
   naive.py         the asyncio baseline
 criteria/          illustrative criteria (not any plan's policy)
 evals/             cases, drafter, checker and chaos evals, results
-tests/             unit tests and Temporal workflow tests
+tests/             unit, activity retry and Temporal workflow tests
 ```
 
 ## Limits
