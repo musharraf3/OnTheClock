@@ -49,15 +49,23 @@ WORD_NUMBERS = {
     "ten": 10,
     "eleven": 11,
     "twelve": 12,
+    "thirteen": 13,
     "fourteen": 14,
+    "fifteen": 15,
     "sixteen": 16,
+    "seventeen": 17,
     "eighteen": 18,
+    "nineteen": 19,
     "twenty": 20,
+    "thirty": 30,
 }
 
-_NUM = r"(\d+(?:\.\d+)?|" + "|".join(WORD_NUMBERS) + r")"
-_DURATION = re.compile(_NUM + r"[\s-]*(weeks?|wks?|months?|mos?|days?)\b", re.IGNORECASE)
-_UNIT_WEEKS = {"w": 1.0, "m": 52 / 12, "d": 1 / 7}
+# The leading \b keeps "often weeks" from reading as "ten weeks".
+_NUM = r"\b(\d+(?:\.\d+)?|" + "|".join(WORD_NUMBERS) + r")"
+_DURATION = re.compile(
+    _NUM + r"[\s-]*(weeks?|wks?|months?|mos?|days?|years?|yrs?)\b", re.IGNORECASE
+)
+_UNIT_WEEKS = {"w": 1.0, "m": 52 / 12, "d": 1 / 7, "y": 52.0}
 
 
 def to_number(token: str) -> float:
@@ -68,7 +76,7 @@ def to_number(token: str) -> float:
 
 
 def durations_in_weeks(text: str) -> list[float]:
-    """Every duration in the text, converted to weeks (months = 52/12 weeks)."""
+    """Every duration in the text, in weeks (months = 52/12 weeks, years = 52)."""
     out = []
     for num, unit in _DURATION.findall(text):
         out.append(round(to_number(num) * _UNIT_WEEKS[unit[0].lower()], 2))
