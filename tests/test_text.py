@@ -21,6 +21,12 @@ from ontheclock.text import durations_in_weeks, negates_keyword, normalize, sent
         ("thirteen weeks", [13.0]),
         ("PT for thirty days", [4.29]),
         ("seen often weeks apart", []),
+        ("physical therapy for 2-8 weeks", [2.0]),
+        ("six to eight weeks", [6.0]),
+        ("half: 1/2 week", [0.5]),
+        ("a .5-week course", [0.5]),
+        ("twenty-one weeks", [21.0]),
+        ("-6 weeks", []),
     ],
 )
 def test_durations(text, weeks):
