@@ -71,3 +71,46 @@ def test_trimmer_gets_only_context_cases_past_the_checker():
         ("K7", "kl_grade"),
         ("L8", "conservative_care"),
     ]
+
+
+# Numeric findings (AHI, KL grade) used to return before any context check,
+# so a real number cut after "did not show" or "plan to confirm" passed.
+KNEE = {c.id: c for c in criteria_mod.load("knee_arthroplasty").criteria}
+
+
+def test_numeric_quote_cut_after_negation_is_flagged():
+    note = "Snores loudly. Prior home test did not show AHI 22 on review."
+    f = _met("ahi", "AHI 22 on review")
+    assert "negation_just_before_quote" in check_finding(note, f, CPAP["ahi"])
+
+
+def test_numeric_quote_cut_after_plan_is_flagged():
+    note = "Snores loudly. Plan to confirm AHI 30 on repeat study."
+    f = _met("ahi", "AHI 30 on repeat study")
+    assert "plan_just_before_quote" in check_finding(note, f, CPAP["ahi"])
+
+
+def test_planned_kl_grade_is_flagged():
+    note = "Knee pain for 2 years. Will obtain x-ray to confirm KL grade 3 changes."
+    f = _met("kl_grade", "KL grade 3 changes")
+    assert "plan_just_before_quote" in check_finding(note, f, KNEE["kl_grade"])
+
+
+def test_honest_numeric_quotes_still_pass():
+    assert (
+        check_finding("Home sleep test on 3/2 showed AHI 32.", _met("ahi", "AHI 32"), CPAP["ahi"])
+        == []
+    )
+    # A negation earlier in the sentence, away from the label, is not about the value.
+    note = "Home sleep test without oxygen supplementation, results: AHI 41 events per hour."
+    assert check_finding(note, _met("ahi", "AHI 41 events per hour"), CPAP["ahi"]) == []
+    note = "Standing x-ray shows Kellgren-Lawrence grade 4 medial compartment."
+    f = _met("kl_grade", "Kellgren-Lawrence grade 4 medial compartment")
+    assert check_finding(note, f, KNEE["kl_grade"]) == []
+
+
+def test_numeric_value_checks_still_come_first():
+    note = "Prior home test did not show AHI 9."
+    f = _met("ahi", "AHI 9")
+    problems = check_finding(note, f, CPAP["ahi"])
+    assert "value_below_minimum" in problems
