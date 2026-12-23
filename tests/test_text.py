@@ -13,6 +13,20 @@ from ontheclock.text import durations_in_weeks, negates_keyword, normalize, sent
         ("6-week course", [6.0]),
         ("2 wks", [2.0]),
         ("no duration here", []),
+        ("back pain for 1 year", [52.0]),
+        ("two years of knee pain", [104.0]),
+        ("1.5 yrs", [78.0]),
+        ("a 2-year history", [104.0]),
+        ("fifteen weeks", [15.0]),
+        ("thirteen weeks", [13.0]),
+        ("PT for thirty days", [4.29]),
+        ("seen often weeks apart", []),
+        ("physical therapy for 2-8 weeks", [2.0]),
+        ("six to eight weeks", [6.0]),
+        ("half: 1/2 week", [0.5]),
+        ("a .5-week course", [0.5]),
+        ("twenty-one weeks", [21.0]),
+        ("-6 weeks", []),
     ],
 )
 def test_durations(text, weeks):
@@ -55,3 +69,20 @@ def test_duration_for_keyword_picks_the_nearest():
     assert duration_for_keyword(text, ("physical therapy",)) == 2
     assert duration_for_keyword(text, ("pain",)) == 9
     assert duration_for_keyword("no numbers here", ("pain",)) is None
+
+
+def test_years_count_toward_a_duration_minimum():
+    from ontheclock.text import duration_for_keyword
+
+    # Before years were read, this returned None and a correct "met" for a
+    # 6-week minimum was shown to the reviewer as unverified.
+    text = "Completed physical therapy for 1 year without lasting relief"
+    assert duration_for_keyword(text, PT) == 52.0
+
+
+def test_a_frequency_is_not_read_as_a_duration():
+    from ontheclock.text import duration_for_keyword
+
+    # "twice a week" says how often, not how long.
+    text = "physical therapy twice a week for 8 weeks"
+    assert duration_for_keyword(text, PT) == 8.0
