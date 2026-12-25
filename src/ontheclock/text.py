@@ -37,6 +37,7 @@ def sentences(text: str) -> list[str]:
 
 
 WORD_NUMBERS = {
+    "zero": 0,
     "one": 1,
     "two": 2,
     "three": 3,
@@ -49,30 +50,70 @@ WORD_NUMBERS = {
     "ten": 10,
     "eleven": 11,
     "twelve": 12,
+    "thirteen": 13,
     "fourteen": 14,
+    "fifteen": 15,
     "sixteen": 16,
+    "seventeen": 17,
     "eighteen": 18,
+    "nineteen": 19,
     "twenty": 20,
+    "thirty": 30,
 }
 
-_NUM = r"(\d+(?:\.\d+)?|" + "|".join(WORD_NUMBERS) + r")"
-_DURATION = re.compile(_NUM + r"[\s-]*(weeks?|wks?|months?|mos?|days?)\b", re.IGNORECASE)
-_UNIT_WEEKS = {"w": 1.0, "m": 52 / 12, "d": 1 / 7}
+# Use a whole token and recognize range bounds instead of accepting the final
+# digit or word of "6-12 weeks", "1/2 week" or "twenty-one weeks".
+_ONES = "|".join(list(WORD_NUMBERS)[1:10])
+_TENS = r"(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)"
+_WORD_NUM = rf"(?:{_TENS}(?:[- ](?:{_ONES}))?|{'|'.join(WORD_NUMBERS)})"
+_NUM = rf"(?:\d+/\d+|\d+(?:\.\d+)?|\.\d+|{_WORD_NUM})"
+_DURATION = re.compile(
+    rf"(?<![\w./-])(?P<low>{_NUM})(?:\s*(?:[-–—]|\bto\b)\s*(?P<high>{_NUM}))?"
+    r"[\s-]*(?P<unit>weeks?|wks?|months?|mos?|days?|years?|yrs?)\b",
+    re.IGNORECASE,
+)
+_UNIT_WEEKS = {"w": 1.0, "m": 52 / 12, "d": 1 / 7, "y": 52.0}
+_TENS_VALUES = {
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+}
 
 
 def to_number(token: str) -> float:
     token = token.lower()
     if token in WORD_NUMBERS:
         return float(WORD_NUMBERS[token])
+    parts = token.replace("-", " ").split()
+    if parts and parts[0] in _TENS_VALUES:
+        return float(_TENS_VALUES[parts[0]] + (WORD_NUMBERS[parts[1]] if len(parts) > 1 else 0))
+    if "/" in token:
+        n, d = map(float, token.split("/"))
+        return n / d
     return float(token)
 
 
+def _duration_matches(text: str):
+    for m in _DURATION.finditer(text):
+        try:
+            low = to_number(m.group("low"))
+            high = to_number(m.group("high")) if m.group("high") else low
+            # For a minimum-duration requirement, the lower end of a range
+            # is the defensible input, not an uncertain upper bound.
+            weeks = round(min(low, high) * _UNIT_WEEKS[m.group("unit")[0].lower()], 2)
+        except (ValueError, ZeroDivisionError):
+            continue
+        yield m.start(), m.end(), weeks
+
+
 def durations_in_weeks(text: str) -> list[float]:
-    """Every duration in the text, converted to weeks (months = 52/12 weeks)."""
-    out = []
-    for num, unit in _DURATION.findall(text):
-        out.append(round(to_number(num) * _UNIT_WEEKS[unit[0].lower()], 2))
-    return out
+    """Every duration in the text, in weeks (months = 52/12 weeks, years = 52)."""
+    return [weeks for _, _, weeks in _duration_matches(text)]
 
 
 NEGATION = re.compile(
@@ -148,10 +189,7 @@ def duration_for_keyword(text: str, keywords: tuple[str, ...]) -> float | None:
     "pain for 9 weeks despite 2 weeks of physical therapy" gives 2 for therapy
     and 9 for pain. Falls back to the longest duration when no keyword is found.
     """
-    found = [
-        (m.start(), m.end(), round(to_number(m.group(1)) * _UNIT_WEEKS[m.group(2)[0].lower()], 2))
-        for m in _DURATION.finditer(text)
-    ]
+    found = list(_duration_matches(text))
     if not found:
         return None
     kws = _keyword_positions(text, keywords)
