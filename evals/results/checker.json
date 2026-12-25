@@ -14,5 +14,31 @@
     "quote_does_not_mention_criterion": 1,
     "quote_not_in_note": 13,
     "value_below_minimum": 2
+  },
+  "trimmer": {
+    "wrong_met": 21,
+    "caught": 17,
+    "slipped": [
+      [
+        "L8",
+        "conservative_care",
+        "Completed 6 weeks of physical therapy last year for a prior episode"
+      ],
+      [
+        "K7",
+        "kl_grade",
+        "Left knee: Kellgren-Lawrence grade 4"
+      ],
+      [
+        "C5",
+        "symptoms",
+        "Epworth score 4"
+      ],
+      [
+        "C6",
+        "ahi",
+        "Sleep study in 2019 showed AHI 25"
+      ]
+    ]
   }
 }
