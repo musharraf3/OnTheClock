@@ -58,7 +58,10 @@ PriorAuthReview workflow (one per request)
   Each "met" is then checked against the criterion: the quote must mention it,
   must not negate it ("has not done physical therapy"), must not be a plan
   ("will start PT"), and any duration or value next to it must meet the
-  minimum. Findings that fail are shown to the reviewer as unverified.
+  minimum. A quote whose sentence places the care in a prior episode fails,
+  and so does a result dated before another result for the same label when
+  the criterion asks for the most recent test. Findings that fail are shown
+  to the reviewer as unverified.
 - **Idempotent side effects.** Drafts are cached by request, and notices go
   through an outbox keyed by request and kind, so a retried activity never
   pays twice for a finished draft or pages a reviewer twice.
@@ -78,22 +81,27 @@ A tamperer marks every criterion met and edits the quote to fit, by dropping a
 | | |
 |---|---|
 | Wrong "met" findings | 21 |
-| Stopped before reaching the reviewer as evidence | 20 (95%) |
-| Slipped through | 1: therapy that was for a prior episode |
+| Stopped before reaching the reviewer as evidence | 21 (100%) |
+| Slipped through | 0 (therapy for a prior episode slipped before the episode cue) |
 
 **Offline rule drafter** (`evals/run_drafter_eval.py`), the free baseline the
 Claude drafter is measured against.
 
 | | |
 |---|---|
-| Shown to the reviewer correctly as satisfied or not | 68/72 (94%) |
-| Cases where every criterion was routed correctly | 20/24 (83%) |
-| Shown as satisfied when the label says it is not | 4 |
+| Shown to the reviewer correctly as satisfied or not | 70/72 (97%) |
+| Cases where every criterion was routed correctly | 22/24 (92%) |
+| Shown as satisfied when the label says it is not | 2 |
 | Quotes found word for word in the note | 66/66 (100%) |
 
-Its four misses are all context: prior-episode therapy, the other knee, a
-low Epworth score, a sleep study from 2019. A string check can't judge
-context. That is exactly why a clinician decides.
+Before the checker read two context cues, four wrong calls reached the reviewer as satisfied: prior-episode
+therapy, the other knee, a low Epworth score and a sleep study from 2019. Two
+are now caught in place: a quote whose sentence says the care was for a prior
+episode, and an AHI from a test dated before another AHI in the note (the CPAP
+criterion asks for the most recent test). Neither cue flagged any finding the
+labels call satisfied. Both cues were written after these two cases showed the
+gap, so the 24 cases are no longer an unseen test for them. The other knee and a low score are still context a string
+check can't judge. That is exactly why a clinician decides.
 
 **Chaos eval** (`evals/chaos_eval.py`). The same 48 requests run through the
 Temporal workflow and through a plain asyncio pipeline with retries, against a

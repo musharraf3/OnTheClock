@@ -26,5 +26,7 @@ def test_checker_blocks_most_tampered_findings():
 def test_rule_drafter_baseline_is_stable():
     rep = evaluate(RuleDrafter(), load_cases())
     assert rep.quotes_valid == rep.quotes_given
-    assert rep.routing_correct == 68
-    assert rep.false_met == 4
+    # 70/72 since the checker reads earlier-episode and newer-result cues
+    # (L8, C6); K7 (other knee) and C5 (low Epworth) still need the reviewer.
+    assert rep.routing_correct == 70
+    assert rep.false_met == 2

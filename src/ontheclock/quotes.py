@@ -17,8 +17,16 @@ common ways a drafter can mislead a reviewer with a real quote:
   ("denies | daytime sleepiness", "will | start PT next week for 6 weeks"),
   so a quote cannot pass by being cut after the "not".
 
-What no string check can catch is context: therapy for an earlier episode,
-the other knee, an older sleep study. Those stay with the human reviewer.
+Two context cues are cheap enough to read in place as well:
+
+* the quote or the rest of its sentence says the care was for an earlier
+  episode ("6 weeks of physical therapy last year for a prior episode"),
+* a numeric result is dated earlier than another dated result for the same
+  label in the note ("Sleep study in 2019 showed AHI 25" when a 2026 test
+  shows AHI 11), and the criterion asks for the most recent test.
+
+Other context, such as the other knee or a low symptom score, still stays
+with the human reviewer.
 """
 
 from __future__ import annotations
@@ -37,6 +45,15 @@ from .text import (
     negates_keyword,
     normalize,
 )
+
+EARLIER_EPISODE = re.compile(
+    r"\b(?:prior|previous|earlier|past|old|former)\s+(?:episode|injury|flare(?:-up)?)s?\b",
+    re.IGNORECASE,
+)
+_ISO_DATE = re.compile(r"\b(19|20)(\d{2})-(\d{2})-(\d{2})\b")
+_US_DATE = re.compile(r"\b(\d{1,2})/(\d{1,2})/((?:19|20)\d{2})\b")
+_YEAR = re.compile(r"\b((?:19|20)\d{2})\b")
+TRAIL_WORDS = 8  # how far past the quote, in the same sentence, to look for a cue
 
 MIN_QUOTE_CHARS = 5  # "AHI 42" is a real quote; "PT" is not
 LEAD_IN_WORDS = 6  # how far back in the note's clause to look for a cue
@@ -78,6 +95,81 @@ def _negates_label(text: str, label_pattern: str) -> bool:
         if NEGATION.search(" ".join(clause.split()[-LABEL_NEGATION_WORDS:])):
             return True
     return False
+
+
+def _sentence_at(note: str, start: int, end: int) -> str:
+    """The sentence of ``note`` that holds ``note[start:end]`` (split on . and ;)."""
+    left = max(note.rfind(".", 0, start), note.rfind(";", 0, start)) + 1
+    rights = [i for i in (note.find(".", end), note.find(";", end)) if i >= 0]
+    return note[left : min(rights) if rights else len(note)]
+
+
+def _trail(note: str, end: int) -> str:
+    """The next few words after ``end`` in the same sentence."""
+    rest = re.split(r"[.;]", note[end:])[0]
+    return " ".join(rest.split()[:TRAIL_WORDS])
+
+
+def _sentence_date(sentence: str) -> tuple[int, int, int] | None:
+    """The latest date written in a sentence, as (year, month, day).
+
+    A bare year counts as (year, 0, 0) so that it compares as earlier than any
+    full date in the same year, and is only used against a different year.
+    """
+    dates: list[tuple[int, int, int]] = []
+    for c, y, m, d in _ISO_DATE.findall(sentence):
+        dates.append((int(c + y), int(m), int(d)))
+    for m, d, y in _US_DATE.findall(sentence):
+        dates.append((int(y), int(m), int(d)))
+    if not dates:
+        dates = [(int(y), 0, 0) for y in _YEAR.findall(sentence)]
+    return max(dates) if dates else None
+
+
+def _older(a: tuple[int, int, int], b: tuple[int, int, int]) -> bool:
+    """True when date ``a`` is clearly before date ``b``."""
+    if a[1] == 0 or b[1] == 0:
+        return a[0] < b[0]
+    return a < b
+
+
+def newer_result_problem(note: str, quote: str, label_pattern: str) -> list[str]:
+    """Flag a quoted result when the note has a later-dated one for the same label.
+
+    Only runs when both sentences carry a date; an undated quote is left to
+    the reviewer rather than guessed at.
+    """
+    n, q = normalize(note), normalize(quote).rstrip(".;")
+    starts = _occurrences(n, q)
+    if not starts:
+        return []
+    quoted = [_sentence_date(_sentence_at(n, s, s + len(q))) for s in starts]
+    if any(d is None for d in quoted):
+        return []
+    others = []
+    for m in re.finditer(label_pattern, n, re.IGNORECASE):
+        if any(s <= m.start() < s + len(q) for s in starts):
+            continue
+        if labeled_value(n[m.start() : m.start() + 40], label_pattern) is None:
+            continue
+        d = _sentence_date(_sentence_at(n, m.start(), m.end()))
+        if d is not None:
+            others.append(d)
+    if others and all(any(_older(d, o) for o in others) for d in quoted):
+        return ["newer_result_in_note"]
+    return []
+
+
+def earlier_episode_problem(note: str, quote: str) -> list[str]:
+    """Flag a quote whose own words, or the rest of its sentence, place it in an earlier episode."""
+    n, q = normalize(note), normalize(quote).rstrip(".;")
+    starts = _occurrences(n, q)
+    if not starts:
+        return []
+    for s in starts:
+        if not EARLIER_EPISODE.search(q + " " + _trail(n, s + len(q))):
+            return []
+    return ["earlier_episode"]
 
 
 def context_problems(
@@ -165,6 +257,8 @@ def check_finding(note: str, finding: Finding, criterion: Criterion) -> list[str
                 for p in context_problems(note, quote, criterion.keywords, criterion.label_pattern)
                 if p not in problems
             )
+            if criterion.most_recent and criterion.label_pattern:
+                problems.extend(newer_result_problem(note, quote, criterion.label_pattern))
             return problems
         if not mentions_any(quote, criterion.keywords):
             problems.append("quote_does_not_mention_criterion")
@@ -175,6 +269,7 @@ def check_finding(note: str, finding: Finding, criterion: Criterion) -> list[str
         problems.extend(
             p for p in context_problems(note, quote, criterion.keywords) if p not in problems
         )
+        problems.extend(earlier_episode_problem(note, quote))
         if criterion.kind == "duration":
             weeks = duration_for_keyword(quote, criterion.keywords)
             if weeks is None:
