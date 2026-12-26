@@ -84,6 +84,11 @@ A tamperer marks every criterion met and edits the quote to fit, by dropping a
 | Stopped before reaching the reviewer as evidence | 21 (100%) |
 | Slipped through | 0 (therapy for a prior episode slipped before the episode cue) |
 
+A second adversary, the trimmer, never edits a word: it cuts real spans out
+of the note and keeps the first one the checker accepts. Of its 21 wrong
+"met" findings, 19 (90%) are stopped; the two that slip (the other knee and a
+low Epworth score) are listed in `evals/results/checker.md`.
+
 **Offline rule drafter** (`evals/run_drafter_eval.py`), the free baseline the
 Claude drafter is measured against.
 
@@ -222,6 +227,20 @@ tests/             unit, activity retry and Temporal workflow tests
 - The chaos eval's spend figures come from the simulated model's token
   estimates at list price, not from real API calls.
 - Notices go to a local outbox table, not to a pager or email.
+- No live model calls are part of these checks. The Claude drafter has never
+  been evaluated here; only the offline rule drafter's numbers are reported.
+- GitHub-hosted checks stopped running on this private repo on Dec 22, 2026
+  (an account billing block, not a test failure). Changes since then were
+  tested locally on Python 3.13 only. The Temporal workflow tests and the
+  chaos eval need Temporal's time-skipping test server, which couldn't be
+  downloaded there, so they were not rerun for those changes; the chaos
+  table above is from the last CI run (Dec 12, 2026).
+
+## Status
+
+This is a stopping point, not a product. Everything in **Run it** works
+offline except the workflow tests and chaos eval (Temporal test server) and
+the opt-in Claude drafter (API key, paid). This is a personal project.
 
 ## License
 
