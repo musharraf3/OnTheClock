@@ -3,7 +3,7 @@
   "title": "CPAP for obstructive sleep apnea (illustrative, simplified criteria)",
   "criteria": [
     {"id": "ahi", "kind": "numeric_min", "min_value": 15,
-     "label_pattern": "AHI",
+     "label_pattern": "AHI", "most_recent": true,
      "text": "Most recent sleep test shows an apnea-hypopnea index (AHI) of 15 or more events per hour."},
     {"id": "face_to_face", "kind": "presence",
      "text": "Face-to-face clinical evaluation before the sleep test.",

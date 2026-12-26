@@ -4,15 +4,15 @@
     "cases": 24,
     "labels": 72,
     "status_exact": 67,
-    "routing_correct": 68,
-    "false_met": 4,
+    "routing_correct": 70,
+    "false_met": 2,
     "false_missing": 0,
     "quotes_given": 66,
     "quotes_valid": 66,
     "anchor_hits": 62,
     "anchor_labels": 67,
-    "checker_caught": 0,
-    "cases_routing_correct": 20,
+    "checker_caught": 2,
+    "cases_routing_correct": 22,
     "cost_usd": 0.0,
     "input_tokens": 0,
     "output_tokens": 0
@@ -244,8 +244,10 @@
       "gold": "not_met",
       "predicted": "met",
       "quote": "Completed 6 weeks of physical therapy last year for a prior episode",
-      "problems": [],
-      "shown_as_met": true,
+      "problems": [
+        "earlier_episode"
+      ],
+      "shown_as_met": false,
       "anchor_hit": true
     },
     {
@@ -654,8 +656,10 @@
       "gold": "not_met",
       "predicted": "met",
       "quote": "Sleep study in 2019 showed AHI 25",
-      "problems": [],
-      "shown_as_met": true,
+      "problems": [
+        "newer_result_in_note"
+      ],
+      "shown_as_met": false,
       "anchor_hit": false
     },
     {

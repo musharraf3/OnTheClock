@@ -26,6 +26,9 @@ class Criterion:
     min_weeks: float | None = None
     label_pattern: str | None = None
     min_value: float | None = None
+    # numeric_min only: the criterion asks for the most recent test, so a
+    # quoted result dated before another result for the same label fails.
+    most_recent: bool = False
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,7 @@ def _criterion(raw: dict) -> Criterion:
         min_weeks=raw.get("min_weeks"),
         label_pattern=raw.get("label_pattern"),
         min_value=raw.get("min_value"),
+        most_recent=bool(raw.get("most_recent", False)),
     )
 
 

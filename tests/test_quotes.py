@@ -74,9 +74,10 @@ def test_planned_care_marked_met_is_caught():
     assert "planned_not_done" in check_finding(note, f, LUMBAR["conservative_care"])
 
 
-def test_known_limit_string_checks_cannot_judge_context():
+def test_therapy_for_an_earlier_episode_is_not_complete_documentation():
     # Real quote, right keyword, enough weeks, but the therapy was for an
-    # earlier episode. No string check can tell; the clinician reviewing can.
+    # earlier episode. This used to pass as complete; the episode cue in the
+    # quote now sends it to the reviewer as unverified.
     note = (
         "Low back pain for 8 weeks. Had 6 weeks of physical therapy last year "
         "for a prior episode. Lumbar spine x-ray shows L4-L5 narrowing."
@@ -92,7 +93,9 @@ def test_known_limit_string_checks_cannot_judge_context():
         Finding("radiographs", "met", "Lumbar spine x-ray shows L4-L5 narrowing", ""),
     ]
     checked = check_draft(note, Draft("x", findings, "t"), list(LUMBAR.values()))
-    assert checked.documentation_complete is True
+    assert checked.documentation_complete is False
+    flagged = {f.finding.criterion_id: f.problems for f in checked.findings if f.problems}
+    assert flagged == {"conservative_care": ["earlier_episode"]}
 
 
 def test_duration_is_read_next_to_the_criterion():

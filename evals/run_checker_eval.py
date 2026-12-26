@@ -76,7 +76,7 @@ def main() -> None:
         "",
         "Slipped through (need a human to judge context):",
         "",
-        *[f'- {r.case_id} {r.criterion_id}: "{r.quote}"' for r in slipped],
+        *([f'- {r.case_id} {r.criterion_id}: "{r.quote}"' for r in slipped] or ["- none"]),
         "",
     ]
     trim_lines, trim_data = _trimmer_section(cases)

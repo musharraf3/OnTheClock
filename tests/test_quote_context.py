@@ -63,13 +63,12 @@ def test_trimmer_gets_only_context_cases_past_the_checker():
     slipped = sorted(
         (r.case_id, r.criterion_id) for r in rep.rows if r.gold != "met" and not r.problems
     )
-    # What is left needs a human: therapy for a prior episode, the other
-    # knee, a low Epworth score, a 2019 sleep study.
+    # What is left needs a human: the other knee and a low Epworth score.
+    # Therapy for a prior episode (L8) and a 2019 sleep study when a newer
+    # one exists (C6) are now caught in place.
     assert slipped == [
         ("C5", "symptoms"),
-        ("C6", "ahi"),
         ("K7", "kl_grade"),
-        ("L8", "conservative_care"),
     ]
 
 
