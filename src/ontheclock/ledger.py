@@ -1,6 +1,6 @@
 """A small SQLite ledger that outlives any one worker process.
 
-It records three things the chaos eval and the talk care about:
+It records three things the chaos eval cares about:
 
 * ``calls``: every billable drafting call, including calls whose answer
   was lost because the worker died mid-call. Spend is counted at call

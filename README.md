@@ -12,10 +12,11 @@ word against the note.
 
 ## Why
 
-Since January 1, 2026, CMS-0057-F gives Medicare Advantage and other impacted
-payers 72 hours to decide an expedited prior-authorization request and 7
-calendar days for a standard one, requires a specific reason on every denial,
-and requires public reporting of how long decisions take.
+Since January 1, 2026, CMS-0057-F gives Medicare Advantage and most other
+impacted payers 72 hours to decide an expedited prior-authorization request and
+7 calendar days for a standard one (items and services, not drugs), requires a
+specific reason on every denial, and requires public reporting of how long
+decisions take.
 
 An LLM can read a clinical note and draft "this criterion is met, here is the
 sentence that shows it" in seconds. The hard part is everything around that
@@ -26,8 +27,8 @@ call:
 - nobody gets paged twice, and nobody is never paged,
 - a request with no decision escalates on schedule and never gets decided by
   a timeout,
-- a drafted "met" that the note does not support never reaches the reviewer
-  looking like evidence.
+- a drafted "met" that the note does not support should not reach the reviewer
+  looking like evidence (see Results for what a string check still misses).
 
 OnTheClock is that harness.
 
@@ -35,7 +36,7 @@ OnTheClock is that harness.
 
 ```
 PriorAuthReview workflow (one per request)
-  draft_review      model drafts findings + quotes     retried, idempotent, billed once
+  draft_review      model drafts findings + quotes     retried; a finished draft is not rebought
   check_evidence    quotes verified against the note   deterministic
   notify "assigned"                                    sent at most once
   wait for submit_decision (update, validated)
@@ -75,8 +76,10 @@ negated care, planned care, therapy for an earlier episode, the other knee,
 an old sleep study, a value just under the line.
 
 **Evidence checker against a drafter that lies** (`evals/run_checker_eval.py`).
-A tamperer marks every criterion met and edits the quote to fit, by dropping a
-"not" or bumping a number.
+A tamperer marks every criterion met. Where it can, it edits the quote to fit
+(dropping a "not" or bumping a number); otherwise it keeps the real quote or
+makes one up. Of its 21 wrong "met" findings, 8 quotes are edited, 8 are real
+and 5 are made up.
 
 | | |
 |---|---|
@@ -128,6 +131,10 @@ the table to `evals/results/chaos.md`. From CI, seed 11:
 | Billed drafting calls for 48 requests | 68 | 90 |
 | Duplicate reviewer notices | 0 | 0 |
 | Escalations on time | yes | not attempted |
+
+The asyncio pipeline is deliberately simple: it has no answer cache, notice
+outbox or timer store. A careful team can add all three. The comparison shows
+how much of that the workflow engine provides, not that asyncio can't do it.
 
 This is one seed, and the timing still moves a little: two CI runs of the
 same commit gave 69 and 68 billed calls for the Temporal arm. The zero lost
@@ -186,6 +193,9 @@ temporal server start-dev
 python -m ontheclock.worker --address localhost:7233
 ```
 
+This starts a worker only. No script here submits requests to it yet; the
+tests and the chaos eval show how to start a workflow.
+
 ### Drafting with Claude (paid, opt-in)
 
 The default drafter is the offline rule drafter. The Claude drafter uses
@@ -229,12 +239,9 @@ tests/             unit, activity retry and Temporal workflow tests
 - Notices go to a local outbox table, not to a pager or email.
 - No live model calls are part of these checks. The Claude drafter has never
   been evaluated here; only the offline rule drafter's numbers are reported.
-- GitHub-hosted checks stopped running on this private repo on Dec 22, 2026
-  (an account billing block, not a test failure). Changes since then were
-  tested locally on Python 3.13 only. The Temporal workflow tests and the
-  chaos eval need Temporal's time-skipping test server, which couldn't be
-  downloaded there, so they were not rerun for those changes; the chaos
-  table above is from the last CI run (Dec 12, 2026).
+- Changes made after Dec 22, 2026 were tested locally, without the Temporal
+  workflow tests or the chaos eval. The chaos table above is from the last CI
+  run (Dec 12, 2026).
 
 ## Status
 
