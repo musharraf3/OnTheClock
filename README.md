@@ -126,9 +126,9 @@ the table to `evals/results/chaos.md`. From CI, seed 11:
 |---|---|---|
 | Kills while drafting | 3 | 3 |
 | Target milestones (requests drafted) | 12, 24, 36 | 12, 24, 36 |
-| Requests drafted when each kill landed | 12, 24, 37 | 13, 24, 36 |
+| Requests drafted when each kill landed | 12, 24, 36 | 13, 25, 37 |
 | Requests lost | 0 | 0 |
-| Billed drafting calls for 48 requests | 68 | 90 |
+| Billed drafting calls for 48 requests | 72 | 88 |
 | Duplicate reviewer notices | 0 | 0 |
 | Escalations on time | yes | not attempted |
 
@@ -136,10 +136,11 @@ The asyncio pipeline is deliberately simple: it has no answer cache, notice
 outbox or timer store. A careful team can add all three. The comparison shows
 how much of that the workflow engine provides, not that asyncio can't do it.
 
-This is one seed, and the timing still moves a little: two CI runs of the
-same commit gave 69 and 68 billed calls for the Temporal arm. The zero lost
-requests, zero duplicate notices and on-time escalations are what this
-simulation observed, not guarantees.
+This is one seed, and timing moves the counts: across CI runs from Dec 12 to
+Dec 28, 2026 the Temporal arm billed 68 to 72 calls and the asyncio arm 88 to
+90. In one of those runs a kill missed the tolerance, so its report called the
+counts not comparable. The zero lost requests, zero duplicate notices and
+on-time escalations are what this simulation observed, not guarantees.
 
 In the Temporal arm, 39 requests were decided by the simulated reviewer and
 9 were left undecided on purpose. All 9 got all four escalations on schedule
@@ -239,9 +240,6 @@ tests/             unit, activity retry and Temporal workflow tests
 - Notices go to a local outbox table, not to a pager or email.
 - No live model calls are part of these checks. The Claude drafter has never
   been evaluated here; only the offline rule drafter's numbers are reported.
-- Changes made after Dec 22, 2026 were tested locally, without the Temporal
-  workflow tests or the chaos eval. The chaos table above is from the last CI
-  run (Dec 12, 2026).
 
 ## Status
 
