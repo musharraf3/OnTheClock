@@ -241,6 +241,10 @@ tests/             unit, activity retry and Temporal workflow tests
 - Notices go to a local outbox table, not to a pager or email.
 - No live model calls are part of these checks. The Claude drafter has never
   been evaluated here; only the offline rule drafter's numbers are reported.
+- The evidence check, notices and outcome record retry without limit. While one
+  keeps failing, later escalations and the missed-deadline record wait for it.
+- Drafting runs before the first timer starts, so a slow model can delay a
+  notice on a request that arrives close to its deadline.
 
 ## Status
 
