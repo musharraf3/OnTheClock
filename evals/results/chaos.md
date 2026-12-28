@@ -3,11 +3,11 @@
 | Requests | 48 | 48 |
 | Kills while drafting | 3 | 3 |
 | Target milestones (requests drafted) | 12, 24, 36 | 12, 24, 36 |
-| Requests drafted when each kill landed | 12, 24, 37 | 13, 24, 36 |
+| Requests drafted when each kill landed | 12, 24, 36 | 13, 25, 37 |
 | Requests lost | 0 | 0 |
-| Billed drafting calls | 68 | 90 |
-| Extra billed calls beyond one per request | 20 | 42 |
-| Simulated spend (USD) | 0.5616 | 0.7436 |
+| Billed drafting calls | 72 | 88 |
+| Extra billed calls beyond one per request | 24 | 40 |
+| Simulated spend (USD) | 0.5949 | 0.7271 |
 | Duplicate reviewer notices | 0 | 0 |
 | Escalations on time | yes | not attempted |
 

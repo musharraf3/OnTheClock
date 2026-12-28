@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,12 +8,12 @@ version = "0.1.0"
 description = "Durable prior-authorization review on Temporal: regulatory clocks, human sign-off, exact-quote evidence. Personal project, synthetic data only."
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
 authors = [{name = "Musharraf Shaikh"}]
 dependencies = ["temporalio>=1.9"]
 
 [project.optional-dependencies]
-live = ["anthropic>=0.70"]
+live = ["anthropic>=1.0"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5"]
 
 [tool.setuptools.packages.find]
