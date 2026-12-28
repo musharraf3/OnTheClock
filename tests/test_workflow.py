@@ -16,7 +16,7 @@ from ontheclock import clocks
 from ontheclock.activities import ReviewActivities
 from ontheclock.evaluation import load_cases
 from ontheclock.ledger import Ledger
-from ontheclock.models import PARequest, ReviewerDecision
+from ontheclock.models import Notice, PARequest, ReviewerDecision
 from ontheclock.simllm import RateLimited, SimConfig, SimulatedModel
 from ontheclock.worker import build_worker
 from ontheclock.workflows import PriorAuthReview
@@ -211,3 +211,40 @@ async def test_history_replays_deterministically(env, tmp_path):
         await h.result()  # no decision: exercises every timer and escalation
         history = await h.fetch_history()
     await Replayer(workflows=[PriorAuthReview]).replay_workflow(history)
+
+
+async def test_expired_request_cannot_accept_update_while_assignment_is_pending(env, tmp_path):
+    from temporalio import activity
+
+    assigned = asyncio.Event()
+    release = asyncio.Event()
+
+    class SlowNoticeActivities(ReviewActivities):
+        @activity.defn
+        async def send_notice(self, notice: Notice) -> bool:
+            if notice.kind == "assigned":
+                assigned.set()
+                await release.wait()
+            return await super().send_notice(notice)
+
+    ledger = Ledger(tmp_path / "l.db")
+    acts = SlowNoticeActivities(SimulatedModel(FAST), ledger)
+    q = f"q-{uuid.uuid4().hex[:6]}"
+    expired = await env.get_current_time() - timedelta(hours=73)
+    req = request("L6", clocks.fmt_ts(expired))
+    async with build_worker(env.client, acts, q):
+        h = await env.client.start_workflow(
+            PriorAuthReview.run, req, id=f"wf-{uuid.uuid4()}", task_queue=q
+        )
+        await asyncio.wait_for(assigned.wait(), timeout=10)
+        try:
+            with pytest.raises(WorkflowUpdateFailedError) as rejected:
+                await h.execute_update(
+                    PriorAuthReview.submit_decision,
+                    ReviewerDecision("rn-late", "approve", "late reviewer"),
+                )
+            assert "deadline" in str(rejected.value.cause)
+        finally:
+            release.set()
+        out = await h.result()
+    assert out.state == "deadline_missed" and out.verdict is None

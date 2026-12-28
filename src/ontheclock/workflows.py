@@ -157,6 +157,10 @@ class PriorAuthReview:
         # arriving together would otherwise both be accepted.
         if self._decision is not None:
             problems.append("a decision is already recorded")
+        # Assignment and escalation notices may still be in flight after the
+        # deadline. Awaiting review alone does not make a late update valid.
+        if self._due_at and workflow.now() > clocks.parse_ts(self._due_at):
+            problems.append("the decision deadline has passed")
         if problems:
             raise ValueError("; ".join(problems))
 
