@@ -17,7 +17,7 @@ from ontheclock.activities import ReviewActivities
 from ontheclock.evaluation import load_cases
 from ontheclock.ledger import Ledger
 from ontheclock.models import PARequest, ReviewerDecision
-from ontheclock.simllm import SimConfig, SimulatedModel
+from ontheclock.simllm import RateLimited, SimConfig, SimulatedModel
 from ontheclock.worker import build_worker
 from ontheclock.workflows import PriorAuthReview
 
@@ -88,6 +88,61 @@ async def test_no_decision_escalates_on_schedule_and_never_auto_decides(env, tmp
     for at, level in clocks.escalation_schedule(received, req.urgency):
         assert abs((sent[level] - at).total_seconds()) < 5, level
     assert abs((sent["missed"] - (received + timedelta(hours=72))).total_seconds()) < 5
+
+
+class UnavailableModel(SimulatedModel):
+    """A model that is rate limited for longer than the drafting retries last."""
+
+    async def draft(self, request, criteria, on_billed=None):
+        raise RateLimited("429: simulated outage")
+
+
+async def test_model_outage_still_reaches_a_reviewer_and_keeps_the_clock(env, tmp_path):
+    ledger = Ledger(tmp_path / "l.db")
+    acts = ReviewActivities(UnavailableModel(FAST), ledger)
+    q = f"q-{uuid.uuid4().hex[:6]}"
+    req = request("L6", clocks.fmt_ts(await env.get_current_time()))
+    async with build_worker(env.client, acts, q):
+        out = await env.client.execute_workflow(
+            PriorAuthReview.run, req, id=f"wf-{uuid.uuid4()}", task_queue=q
+        )
+    assert out.state == "deadline_missed"
+    assert out.documentation_complete is False
+    assert out.escalations == ["halfway", "at_risk", "final_warning", "missed"]
+    assert "assigned" in [x["kind"] for x in ledger.outbox()]
+
+
+async def test_two_decisions_arriving_together_record_only_one(env, tmp_path):
+    acts = ReviewActivities(SimulatedModel(FAST), Ledger(tmp_path / "l.db"))
+    q = f"q-{uuid.uuid4().hex[:6]}"
+    now = clocks.fmt_ts(await env.get_current_time())
+    w1 = build_worker(env.client, acts, q, max_cached_workflows=0)
+    run1 = asyncio.create_task(w1.run())
+    h = await env.client.start_workflow(
+        PriorAuthReview.run, request("L1", now), id=f"wf-{uuid.uuid4()}", task_queue=q
+    )
+    await wait_for_phase(h, "awaiting_review")
+    await w1.shutdown()
+    await run1
+    # With no worker polling, both decisions reach the server and are then
+    # handed to the workflow in the same step.
+    sends = [
+        asyncio.create_task(
+            h.execute_update(
+                PriorAuthReview.submit_decision,
+                ReviewerDecision(reviewer, "approve", "criteria met"),
+            )
+        )
+        for reviewer in ("rn-a", "rn-b")
+    ]
+    await asyncio.sleep(1)
+    async with build_worker(env.client, acts, q, max_cached_workflows=0):
+        results = await asyncio.gather(*sends, return_exceptions=True)
+        out = await h.result()
+    refused = [r for r in results if isinstance(r, BaseException)]
+    assert len(refused) == 1, results
+    assert isinstance(refused[0], WorkflowUpdateFailedError)
+    assert out.state == "decided" and out.verdict == "approve"
 
 
 async def test_denial_without_reason_is_rejected_then_valid_denial_accepted(env, tmp_path):
