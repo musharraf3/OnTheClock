@@ -19,6 +19,7 @@ from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
+from temporalio.exceptions import ActivityError, CancelledError
 
 with workflow.unsafe.imports_passed_through():
     from . import clocks
@@ -58,19 +59,29 @@ class PriorAuthReview:
         due = clocks.due_at(received, request.urgency)
         self._due_at = clocks.fmt_ts(due)
 
-        draft = await workflow.execute_activity_method(
-            ReviewActivities.draft_review,
-            request,
-            start_to_close_timeout=timedelta(minutes=2),
-            retry_policy=DRAFT_RETRY,
-        )
-        self._checked = await workflow.execute_activity_method(
-            ReviewActivities.check_evidence,
-            args=[request, draft],
-            start_to_close_timeout=QUICK,
-        )
+        try:
+            draft = await workflow.execute_activity_method(
+                ReviewActivities.draft_review,
+                request,
+                start_to_close_timeout=timedelta(minutes=2),
+                retry_policy=DRAFT_RETRY,
+            )
+        except ActivityError as err:
+            if isinstance(err.cause, CancelledError):
+                raise  # the workflow was cancelled, which is not a drafting failure
+            # The clock does not depend on the model. A request that could not
+            # be drafted still goes to a reviewer, and still escalates.
+            self._checked = CheckedDraft(request.request_id, [], False, ["draft_failed"])
+            ready = "no draft available; review the note directly"
+        else:
+            self._checked = await workflow.execute_activity_method(
+                ReviewActivities.check_evidence,
+                args=[request, draft],
+                start_to_close_timeout=QUICK,
+            )
+            ready = "ready for clinical review"
         self._phase = "awaiting_review"
-        await self._notice(request, "assigned", "ready for clinical review")
+        await self._notice(request, "assigned", ready)
 
         for at, level in clocks.pending_escalations(received, request.urgency, workflow.now()):
             if await self._wait_for_decision_until(at):
@@ -101,7 +112,8 @@ class PriorAuthReview:
             await workflow.wait_condition(lambda: self._decision is not None, timeout=remaining)
             return True
         except asyncio.TimeoutError:
-            return False
+            # A decision can arrive in the same step as the timer.
+            return self._decision is not None
 
     async def _notice(self, request: PARequest, kind: str, detail: str) -> None:
         await workflow.execute_activity_method(
@@ -141,6 +153,10 @@ class PriorAuthReview:
     @submit_decision.validator
     def _validate_decision(self, decision: ReviewerDecision) -> None:
         problems = decision_problems(decision, self._phase)
+        # The phase only changes once the workflow resumes, so two decisions
+        # arriving together would otherwise both be accepted.
+        if self._decision is not None:
+            problems.append("a decision is already recorded")
         if problems:
             raise ValueError("; ".join(problems))
 

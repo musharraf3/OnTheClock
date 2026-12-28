@@ -35,7 +35,8 @@ OnTheClock is that harness.
 
 ```
 PriorAuthReview workflow (one per request)
-  draft_review      model drafts findings + quotes     retried, idempotent, billed once
+  draft_review      model drafts findings + quotes     retried; a finished draft is not rebought
+                    (if every retry fails, the reviewer gets the note with no draft)
   check_evidence    quotes verified against the note   deterministic
   notify "assigned"                                    sent at most once
   wait for submit_decision (update, validated)
